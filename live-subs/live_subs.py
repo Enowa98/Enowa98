@@ -278,8 +278,13 @@ class ClaudeBackend:
 
     def __init__(self, target, model):
         import anthropic
+        key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
+        if not key:
+            raise RuntimeError("ANTHROPIC_API_KEY is not set")
         self.anthropic = anthropic
-        self.client = anthropic.Anthropic()
+        self.target = target
+        # Pass the key explicitly so the SDK never falls back to some other saved login on this PC.
+        self.client = anthropic.Anthropic(api_key=key)
         self.model = model
         self.name = "Claude"
         lang = LANG_NAMES.get(target, target)
@@ -338,17 +343,21 @@ def looks_russian(text):
     return cyr / len(letters) > 0.5
 
 
-def make_backend(args):
+def make_backend(args, status):
     if args.target == "none" or args.translator == "none":
         return None
     use_claude = args.translator == "claude" or (
         args.translator == "auto" and os.environ.get("ANTHROPIC_API_KEY"))
     if use_claude:
-        return ClaudeBackend(args.target, args.claude_model)
+        try:
+            return ClaudeBackend(args.target, args.claude_model)
+        except RuntimeError as e:
+            status(f"Claude off ({e}): using free Google. Set the key with setx, then restart.")
+            time.sleep(4)
     return GoogleBackend(args.target)
 
 
-def translation_loop(backend, tr_q, ui_q, log_path, stop):
+def translation_loop(backend, tr_q, ui_q, log_path, stop, current):
     """Translates lines in small batches so the translation service gets fewer requests."""
     context = []
     while not stop.is_set():
@@ -366,9 +375,25 @@ def translation_loop(backend, tr_q, ui_q, log_path, stop):
         try:
             results = backend.translate(texts, context) if backend else [""] * len(batch)
         except Exception as e:  # noqa: BLE001
-            msg = getattr(e, "message", None) or e.__class__.__name__
-            results = [f"(translation failed: {msg})"] * len(batch)
             print(f"[translate] {backend.name} error: {e}", file=sys.stderr)
+            if type(e).__name__ in ("AuthenticationError", "PermissionDeniedError"):
+                # Wrong/expired key: say so once, then keep going with free Google Translate.
+                ui_q.put(("status", "Claude rejected the API key: switched to free Google. "
+                                    "Check ANTHROPIC_API_KEY (see README).", None))
+                backend = GoogleBackend(backend.target)
+                current["name"] = backend.name
+                try:
+                    results = backend.translate(texts, context)
+                except Exception as e2:  # noqa: BLE001
+                    results = [f"(translation failed: {e2.__class__.__name__})"] * len(batch)
+            elif "credit balance" in str(e).lower():
+                ui_q.put(("status", "Claude credit used up: switched to free Google.", None))
+                backend = GoogleBackend(backend.target)
+                current["name"] = backend.name
+                results = [""] * len(batch)
+            else:
+                msg = getattr(e, "message", None) or e.__class__.__name__
+                results = [f"(translation failed: {msg})"] * len(batch)
         context = (context + texts)[-10:]
         with open(log_path, "a", encoding="utf-8") as f:
             for (line_id, text, stamp), tr in zip(batch, results):
@@ -512,7 +537,7 @@ def worker(args, ui_q, paused, stop):
     try:
         add_cuda_dll_paths()
         model, model_name, dev = load_model(args.model, args.device, status)
-        backend = make_backend(args)
+        backend = make_backend(args, status)
         audio_q = queue.Queue()
         threading.Thread(target=capture_loop, args=(args.device_index, audio_q, paused, stop, status),
                          daemon=True).start()
@@ -525,8 +550,9 @@ def worker(args, ui_q, paused, stop):
     log_path = os.path.join("transcripts", datetime.date.today().isoformat() + ".txt")
     prompt = DOTA_PROMPT if not args.no_prompt else None
     tr_q = queue.Queue()
-    threading.Thread(target=translation_loop, args=(backend, tr_q, ui_q, log_path, stop), daemon=True).start()
-    tr_name = backend.name if backend else "no translation"
+    current = {"name": backend.name if backend else "no translation"}
+    threading.Thread(target=translation_loop, args=(backend, tr_q, ui_q, log_path, stop, current),
+                     daemon=True).start()
     n = 0
     while not stop.is_set():
         try:
@@ -540,14 +566,14 @@ def worker(args, ui_q, paused, stop):
             status(f"Recognition error: {e}")
             continue
         if skipped and not paused.is_set():
-            status(f"Skipped speech in another language ({skipped}) · {tr_name}")
+            status(f"Skipped speech in another language ({skipped}) · {current['name']}")
         if not text:
             continue
         n += 1
         line_id = n
         ui_q.put(("ru", line_id, text))
         if not paused.is_set():
-            status(f"{model_name} · {dev.upper()} · {time.time() - t0:.1f}s · {tr_name} · log: {log_path}")
+            status(f"{model_name} · {dev.upper()} · {time.time() - t0:.1f}s · {current['name']} · log: {log_path}")
         tr_q.put((line_id, text, datetime.datetime.now().strftime("%H:%M:%S")))
 
 
