@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Trading journal</title>
+<meta name="claude:search" content="A trading journal for futures day trades laid out as a monthly calendar. Each day shows its profit or loss in green or red with weekly totals, and opens an editor for trades, P/L and Markdown notes with chart screenshots. Markdown notes from an Obsidian vault can be imported, with linked concept notes kept in a notes library. Similar to a P&L calendar or trade log.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:wght@400;700&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#0d1416);--surface:light-dark(#ffffff,#121c1f);--sunk:light-dark(#f3f5f5,#172427);
+  --ink:light-dark(#14161a,#e4ebec);--muted:light-dark(#5a6267,#93a2a6);--line:light-dark(#dfe3e4,#24353a);
+  --teal:light-dark(#0b5d63,#5cbcb8);--teal-ink:light-dark(#ffffff,#06201f);
+  --win:light-dark(#17703f,#55c987);--winbg:light-dark(#e2f3e8,#123424);
+  --loss:light-dark(#b42318,#f27a6a);--lossbg:light-dark(#fbe5e1,#3b1915);
+  --serif:"Libre Caslon Text",Georgia,serif;--sans:Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--sans);overflow-x:clip}
+button,input,textarea,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding-inline:max(16px,env(safe-area-inset-left,0px)) max(16px,env(safe-area-inset-right,0px))}
+header.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top,0px)}
+.bar{display:flex;align-items:center;gap:8px;padding-block:10px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:20px;margin-right:auto}
+.sync{font-size:13px;color:var(--muted)}
+nav.tabs{display:flex;gap:4px}
+nav.tabs button{border:0;background:none;padding:8px 12px;border-radius:999px;font-weight:600;font-size:14px;color:var(--muted);cursor:pointer;min-height:40px}
+nav.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 14px;font-weight:600;font-size:14px;cursor:pointer;min-height:40px}
+.btn:hover{border-color:var(--muted)}
+.btn.primary{background:var(--teal);border-color:var(--teal);color:var(--teal-ink)}
+.btn.ghost{background:transparent}
+.btn.small{padding:4px 10px;min-height:32px;font-size:13px}
+.btn.danger{color:var(--loss)}
+.btn[disabled]{opacity:.45;cursor:default}
+.icon{width:40px;padding:0;display:inline-grid;place-items:center;font-size:18px}
+main{padding-block:20px 64px}
+h1,h2{font-family:var(--serif);font-weight:400;margin:0;line-height:1.1}
+h1{font-size:clamp(30px,5vw,46px)}
+h2{font-size:22px}
+.muted{color:var(--muted)}.small{font-size:13px}
+.win{color:var(--win)}.loss{color:var(--loss)}
+.mhead{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.mhead h1{margin-right:auto}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:24px;align-items:end;padding:20px 0;border-bottom:1px solid var(--line);margin-bottom:16px}
+.net .lab{font-size:14px;color:var(--muted)}
+.net .num{font-family:var(--serif);font-size:clamp(36px,6vw,56px);line-height:1.05;font-variant-numeric:tabular-nums}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 20px}
+.stats div{border-top:1px solid var(--line);padding-top:6px}
+.stats b{display:block;font-size:18px;font-weight:600;font-variant-numeric:tabular-nums}
+.stats span{font-size:13px;color:var(--muted)}
+.cal{display:grid;grid-template-columns:repeat(5,minmax(0,1fr)) repeat(2,minmax(0,.55fr)) minmax(0,1fr);gap:6px}
+.dow{font-size:13px;color:var(--muted);font-weight:600;padding:0 4px}
+.dow.wk{color:var(--teal)}
+.cell{border:1px solid var(--line);background:var(--surface);border-radius:8px;min-height:96px;padding:8px;text-align:left;cursor:pointer;display:flex;flex-direction:column;gap:2px;position:relative}
+.cell:hover{border-color:var(--muted)}
+.cell.blank{visibility:hidden}
+.cell .d{font-size:13px;color:var(--muted);font-weight:600}
+.cell.today .d{color:var(--teal)}
+.cell.today{box-shadow:inset 0 0 0 2px var(--teal)}
+.cell .p{font-weight:700;font-size:17px;font-variant-numeric:tabular-nums;margin-top:auto}
+.cell .t{font-size:12px;color:var(--muted)}
+.cell.up{background:var(--winbg);border-color:transparent}.cell.up .p{color:var(--win)}
+.cell.dn{background:var(--lossbg);border-color:transparent}.cell.dn .p{color:var(--loss)}
+.cell.flat .p{color:var(--muted)}
+.cell .nt{position:absolute;top:9px;right:9px;width:7px;height:7px;border-radius:50%;background:var(--teal)}
+.wkc{border-radius:8px;padding:8px;display:flex;flex-direction:column;justify-content:flex-end;background:var(--sunk);min-height:96px}
+.wkc .p{font-weight:700;font-variant-numeric:tabular-nums}
+.wkc .t{font-size:12px;color:var(--muted)}
+.wkc.up .p{color:var(--win)}.wkc.dn .p{color:var(--loss)}
+.sm{display:none}
+.eqbox{margin-top:28px;display:grid;gap:8px}
+#eq{width:100%;height:180px;display:block}
+.empty{padding:16px;border:1px dashed var(--line);border-radius:8px;color:var(--muted)}
+/* panel */
+#scrim{position:fixed;inset:0;background:rgb(0 0 0/.35);z-index:20}
+#panel{position:fixed;top:0;right:0;bottom:0;width:min(620px,100vw);background:var(--bg);border-left:1px solid var(--line);z-index:21;overflow-y:auto;padding:max(16px,env(safe-area-inset-top,0px)) max(20px,env(safe-area-inset-right,0px)) 60px 20px;display:grid;gap:18px;align-content:start}
+.phead{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.phead h2{margin-right:auto;font-size:26px}
+.field{display:grid;gap:4px}
+.field>span,.lbl{font-size:13px;font-weight:600;color:var(--muted)}
+input[type=text],input[type=number],input[type=search],select,textarea{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:16px;width:100%}
+textarea{min-height:260px;resize:vertical;line-height:1.5;font-family:var(--sans)}
+.pnlrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:end}
+.bigin{font-size:24px!important;font-weight:700;font-variant-numeric:tabular-nums}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.sumline{display:flex;gap:16px;flex-wrap:wrap;font-size:14px}
+.sumline b{font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+table.tr{border-collapse:collapse;width:100%;font-size:14px}
+table.tr th{font-size:12px;color:var(--muted);text-align:left;font-weight:600;padding:4px}
+table.tr td{padding:3px}
+table.tr input,table.tr select{padding:6px;font-size:16px;min-width:0}
+table.tr td.out{white-space:nowrap;font-weight:600;font-variant-numeric:tabular-nums;padding-inline:6px}
+.tcol-sym{width:92px}.tcol-sd{width:76px}.tcol-q{width:56px}.tcol-px{width:104px}
+.x{border:0;background:none;color:var(--muted);cursor:pointer;width:32px;height:32px;font-size:18px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:none;padding:6px 12px;font-size:13px;font-weight:600;cursor:pointer;color:var(--muted)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.mdwrap{contain:paint;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:4px 14px;min-height:120px;background:var(--surface)}
+.drop{outline:2px dashed var(--teal)}
+.lib{display:grid;gap:8px}
+.lrow{display:flex;gap:12px;align-items:baseline;border:1px solid var(--line);border-radius:8px;padding:12px;background:var(--surface);cursor:pointer;text-align:left;width:100%}
+.lrow:hover{border-color:var(--muted)}
+.lrow b{font-weight:600}
+.lrow span{color:var(--muted);font-size:13px;margin-left:auto;white-space:nowrap}
+.lrow em{font-style:normal;color:var(--muted);font-size:14px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#modal{position:fixed;inset:0;z-index:30;display:grid;place-items:center;padding:16px;background:rgb(0 0 0/.4)}
+.mbox{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:20px;width:min(560px,100%);display:grid;gap:14px;max-height:90vh;overflow:auto}
+.mbox ol{margin:0;padding-left:20px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-size:14px;z-index:40;max-width:90vw}
+.loading{padding:40px 0;color:var(--muted)}
+@media(max-width:760px){
+  .hero{grid-template-columns:minmax(0,1fr)}
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cal{gap:3px}
+  .cell,.wkc{min-height:62px;padding:5px;border-radius:6px}
+  .cell .p,.wkc .p{font-size:12px}
+  .cell .t,.wkc .t{display:none}
+  .cell .nt{top:6px;right:6px;width:5px;height:5px}
+  .lg{display:none}.sm{display:inline}
+  .dow{font-size:11px;padding:0 2px}
+  .mhead{flex-wrap:nowrap}.mhead h1{font-size:26px}
+}
+@media(prefers-reduced-motion:no-preference){#panel{animation:slide .18s ease-out}@keyframes slide{from{transform:translateX(24px);opacity:.6}}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap bar">
+    <div class="brand">Trading journal</div>
+    <span class="sync" id="sync">Connecting…</span>
+    <button class="btn small" id="bImport" disabled>Import from Obsidian</button>
+    <button class="btn small" id="bMore" disabled>Backup</button>
+  </div>
+  <div class="wrap"><nav class="tabs" aria-label="Views">
+    <button data-tab="cal" aria-pressed="true">Calendar</button>
+    <button data-tab="lib" aria-pressed="false">Notes library</button>
+  </nav></div>
+</header>
+
+<main class="wrap">
+  <section id="vCal">
+    <div class="mhead">
+      <h1 id="mTitle">Calendar</h1>
+      <button class="btn icon" id="mPrev" aria-label="Previous month">‹</button>
+      <button class="btn small" id="mToday">Today</button>
+      <button class="btn icon" id="mNext" aria-label="Next month">›</button>
+    </div>
+    <div class="hero">
+      <div class="net"><div class="lab" id="netLab">Net P/L this month</div><div class="num" id="netNum">$0</div></div>
+      <div class="stats" id="stats"></div>
+    </div>
+    <div class="cal" id="cal"><div class="loading">Loading your journal…</div></div>
+    <div class="eqbox">
+      <h2>Equity curve this month</h2>
+      <p class="small muted" id="eqNote"></p>
+      <svg id="eq" role="img" aria-label="Cumulative P/L this month"></svg>
+    </div>
+  </section>
+
+  <section id="vLib" hidden>
+    <div class="mhead"><h1>Notes library</h1><button class="btn primary" id="bNewNote" disabled>New note</button></div>
+    <p class="muted" style="margin:8px 0 16px;max-width:66ch">Concept notes such as NWOG, ORG or SIBI live here. In any note, <code>[[NWOG]]</code> links to the library note with that title, and <code>[[Trading 2026-07-27]]</code> opens that day.</p>
+    <input type="search" id="q" placeholder="Search days and notes" aria-label="Search days and notes">
+    <div class="lib" id="libList" style="margin-top:12px"></div>
+  </section>
+</main>
+
+<div id="scrim" hidden></div>
+<aside id="panel" hidden aria-label="Editor"></aside>
+<div id="modal" hidden></div>
+<input type="file" id="fFiles" multiple accept=".md,.markdown,image/*" hidden>
+<input type="file" id="fDir" webkitdirectory multiple hidden>
+<input type="file" id="fImg" accept="image/*" multiple hidden>
+<input type="file" id="fJson" accept=".json,application/json" hidden>
+
+<script src="https://cdn.jsdelivr.net/npm/marked@15.0.12/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.5.0/dist/purify.min.js"></script>
+<script>
+{
+/* ---------- helpers ---------- */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const iso=(y,m,d)=>`${y}-${pad(m+1)}-${pad(d)}`;
+const todayIso=()=>{const t=new Date();return iso(t.getFullYear(),t.getMonth(),t.getDate())};
+const parseIso=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const num=v=>{if(v===''||v==null)return null;const n=Number(String(v).replace(/[$,\s]/g,''));return Number.isFinite(n)?n:null};
+const money=(n,sign=true)=>{if(n==null)return'—';const a=Math.abs(n);const s=a.toLocaleString('en-US',{minimumFractionDigits:a%1?2:0,maximumFractionDigits:2});return(n<0?'−$':sign&&n>0?'+$':'$')+s};
+const compact=n=>{if(n==null)return'';const a=Math.abs(n);const s=a>=1000?(a/1000).toFixed(a>=10000?0:1).replace(/\.0$/,'')+'k':Math.round(a)+'';return(n<0?'−':n>0?'+':'')+s};
+const cls=n=>n==null?'':n>0?'win':n<0?'loss':'';
+const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const DOW=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const PV={NQ:20,MNQ:2,ES:50,MES:5,YM:5,MYM:.5,RTY:50,M2K:5,CL:1000,MCL:100,GC:100,MGC:10};
+let toastT;
+function toast(msg){let t=$('.toast');if(!t){t=document.createElement('div');t.className='toast';document.body.append(t)}t.textContent=msg;clearTimeout(toastT);toastT=setTimeout(()=>t.remove(),3500)}
+
+/* ---------- state ---------- */
+const S={days:new Map(),lib:new Map(),settings:{fee:0,sym:'MNQ'},ready:false,mode:'',y:0,m:0,tab:'cal'};
+{const t=new Date();S.y=t.getFullYear();S.m=t.getMonth()}
+
+/* day P/L: sum of trades when any trade has a result, else the manual figure */
+function tradePnl(t){
+  const en=num(t.en),ex=num(t.ex),q=num(t.q)||0,pv=PV[t.s];
+  if(en!=null&&ex!=null&&pv&&q){const dir=t.sd==='S'?-1:1;return (ex-en)*dir*q*pv-(Number(S.settings.fee)||0)*q}
+  return num(t.pnl);
+}
+function tradePts(t){const en=num(t.en),ex=num(t.ex);if(en==null||ex==null)return null;return (ex-en)*(t.sd==='S'?-1:1)}
+function dayPnl(d){
+  if(!d)return null;
+  const r=(d.trades||[]).map(tradePnl).filter(v=>v!=null);
+  if(r.length)return r.reduce((a,b)=>a+b,0);
+  return num(d.pnl);
+}
+const isEmptyDay=d=>dayPnl(d)==null&&!(d.trades||[]).length&&!(d.notes||'').trim()&&!(d.tags||[]).length;
+
+/* ---------- storage: claude db (private to you) or this browser ---------- */
+let db=null,uid=null,assets=null,downloads=null;
+const chains={};
+function queue(key,fn){const p=(chains[key]||Promise.resolve()).then(fn,fn);chains[key]=p.catch(()=>{});return p}
+const LKEY='trading-journal.v1';
+function localLoad(){try{const o=JSON.parse(localStorage.getItem(LKEY)||'{}');for(const d of Object.values(o.days||{}))S.days.set(d.date,d);for(const n of Object.values(o.lib||{}))S.lib.set(n.id,n);Object.assign(S.settings,o.settings||{})}catch(e){}}
+function localSave(){try{localStorage.setItem(LKEY,JSON.stringify({days:Object.fromEntries(S.days),lib:Object.fromEntries(S.lib),settings:S.settings}))}catch(e){toast('Could not save in this browser: storage is full or blocked.')}}
+const dayCol=()=>db.collection('data/users/'+uid);
+const libCol=()=>db.collection('data/users/'+uid+'/lists/library');
+function writeErr(e){setSync(e&&e.code==='quota_exceeded'?'Storage full: '+e.message:'Save failed, retrying on next edit',true);throw e}
+
+async function saveDay(d){
+  const clean={date:d.date,pnl:num(d.pnl),trades:d.trades||[],notes:d.notes||'',tags:d.tags||[],updated:Date.now()};
+  const empty=isEmptyDay(clean);
+  if(empty)S.days.delete(d.date);else S.days.set(d.date,clean);
+  if(S.mode==='local'){localSave();setSync('Saved in this browser only');return}
+  setSync('Saving…');
+  await queue('d'+d.date,()=>empty?dayCol().doc(d.date).delete():dayCol().doc(d.date).set(clean)).catch(writeErr);
+  setSync('Saved');
+}
+async function saveNote(n){
+  const clean={id:n.id,title:(n.title||'Untitled').trim(),body:n.body||'',updated:Date.now()};
+  S.lib.set(n.id,clean);
+  if(S.mode==='local'){localSave();setSync('Saved in this browser only');return}
+  setSync('Saving…');
+  await queue('n'+n.id,()=>libCol().doc(n.id).set(clean)).catch(writeErr);
+  setSync('Saved');
+}
+async function deleteNote(id){
+  S.lib.delete(id);
+  if(S.mode==='local'){localSave();return}
+  await queue('n'+id,()=>libCol().doc(id).delete()).catch(writeErr);
+}
+async function saveSettings(){
+  if(S.mode==='local'){localSave();return}
+  await queue('settings',()=>dayCol().doc('settings').set({...S.settings})).catch(writeErr);
+}
+function setSync(t,bad){const el=$('#sync');el.textContent=t;el.style.color=bad?'var(--loss)':''}
+
+function becomeReady(){
+  if(S.ready)return;S.ready=true;
+  for(const b of ['#bImport','#bMore','#bNewNote'])$(b).disabled=false;
+  render();
+}
+
+async function boot(){
+  const c=typeof claude!=='undefined'&&claude&&claude.use?claude:null;
+  if(c){
+    const slow=setTimeout(()=>setSync('Still connecting… your data is safe, this can take a moment'),10000);
+    try{
+      const [d,u,a,dl]=await Promise.all([c.use('db'),c.use('user'),c.use('assets'),c.use('downloads')]);
+      assets=a;downloads=dl;
+      uid=u?await u.id():null;
+      if(d&&uid){db=d}
+    }catch(e){}
+    clearTimeout(slow);
+  }
+  if(!db){
+    S.mode='local';localLoad();
+    setSync(c?'Saved in this browser only (sign in to Claude to sync)':'Saved in this browser only');
+    becomeReady();return;
+  }
+  S.mode='db';
+  const tm=setTimeout(()=>{if(!S.ready)setSync("Can't reach your journal yet, still trying…",true)},10000);
+  dayCol().onSnapshot(snap=>{
+    S.days.clear();
+    for(const doc of snap.docs){const v=doc.data();if(doc.id==='settings'){Object.assign(S.settings,v);continue}if(v&&v.date)S.days.set(v.date,v)}
+    if(!snap.metadata.fromCache){clearTimeout(tm);setSync('Synced · private to you')}
+    becomeReady();if(S.ready)renderCal(),S.tab==='lib'&&renderLib();
+  },e=>{clearTimeout(tm);setSync('Lost connection to your journal: reload to retry',true)});
+  libCol().onSnapshot(snap=>{
+    S.lib.clear();for(const doc of snap.docs){const v=doc.data();if(v)S.lib.set(doc.id,v)}
+    if(S.ready&&S.tab==='lib')renderLib();
+  },()=>{});
+}
+
+/* ---------- markdown ---------- */
+const MDCSS=`:host{display:block;color:var(--ink);font:16px/1.6 var(--sans)}
+.md{overflow-wrap:anywhere}.md img{max-width:100%;height:auto;border-radius:6px;border:1px solid var(--line);display:block;margin:8px 0}
+.md a{color:var(--teal)}.md a.wl{text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px;cursor:pointer}
+.md code{background:var(--sunk);padding:1px 5px;border-radius:4px;font-size:.9em}.md pre{background:var(--sunk);padding:10px;border-radius:6px;overflow:auto}
+.md blockquote{margin:8px 0;padding-left:12px;border-left:3px solid var(--line);color:var(--muted)}
+.md table{border-collapse:collapse}.md td,.md th{border:1px solid var(--line);padding:4px 8px}
+.md h1,.md h2,.md h3{font-family:var(--serif);font-weight:400;line-height:1.2;margin:16px 0 6px}.md p{margin:8px 0}.md ul,.md ol{padding-left:22px}
+.md .miss{color:var(--muted);font-style:italic}`;
+function prep(md){
+  return String(md||'')
+    .replace(/!\[\[([^\]]+)\]\]/g,(m,n)=>`<span class="miss">[image not imported: ${esc(n.split('|')[0])}]</span>`)
+    .replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g,(m,t,a)=>`<a href="#" class="wl" data-wl="${esc(t.trim())}">${esc((a||t).trim())}</a>`);
+}
+function mdInto(host,md){
+  const sr=host.shadowRoot||host.attachShadow({mode:'open'});
+  if(!sr._bound){sr._bound=1;sr.addEventListener('click',e=>{const a=e.target.closest('a');if(!a)return;if(a.dataset.wl){e.preventDefault();openLink(a.dataset.wl)}})}
+  let html;
+  if(window.marked&&window.DOMPurify){
+    html=DOMPurify.sanitize(marked.parse(prep(md),{gfm:true,breaks:true}),{FORBID_TAGS:['style','form','button','textarea','select'],FORBID_ATTR:['style','color','bgcolor']});
+  }else{
+    html=`<p style="white-space:pre-wrap">${esc(md)}</p>`;
+  }
+  sr.innerHTML=`<style>${MDCSS}</style><div class="md">${html||'<p class="miss">No notes yet.</p>'}</div>`;
+  for(const a of sr.querySelectorAll('a[href]:not(.wl)')){if(/^https:\/\//.test(a.getAttribute('href'))){a.target='_blank';a.rel='noopener'}else if(!a.getAttribute('href').startsWith('#'))a.removeAttribute('href')}
+}
+function openLink(t){
+  const m=t.match(/(\d{4})-(\d{2})-(\d{2})/);
+  if(m)return openDay(m[0]);
+  const n=[...S.lib.values()].find(x=>x.title.toLowerCase()===t.toLowerCase().replace(/\.md$/,'').split('#')[0].trim());
+  if(n)return openNote(n.id);
+  openNote(null,t.split('#')[0].trim());
+}
+
+/* ---------- calendar ---------- */
+function monthDays(y,m){return [...S.days.values()].filter(d=>{const[a,b]=d.date.split('-').map(Number);return a===y&&b===m+1})}
+function renderCal(){
+  const {y,m}=S;
+  $('#mTitle').textContent=`${MONTHS[m]} ${y}`;
+  const md=monthDays(y,m);
+  const traded=md.map(d=>({d,p:dayPnl(d)})).filter(x=>x.p!=null);
+  const net=traded.reduce((a,x)=>a+x.p,0);
+  const wins=traded.filter(x=>x.p>0),losses=traded.filter(x=>x.p<0);
+  const gw=wins.reduce((a,x)=>a+x.p,0),gl=-losses.reduce((a,x)=>a+x.p,0);
+  const ytd=[...S.days.values()].filter(d=>d.date.startsWith(y+'-')).map(dayPnl).filter(v=>v!=null).reduce((a,b)=>a+b,0);
+  $('#netLab').textContent=`Net P/L, ${MONTHS[m]}`;
+  const nn=$('#netNum');nn.textContent=traded.length?money(net):'No trades logged';nn.className='num '+cls(traded.length?net:null);
+  const st=[
+    ['Trading days',traded.length],
+    ['Green / red days',`${wins.length} / ${losses.length}`],
+    ['Day win rate',traded.length?Math.round(wins.length/traded.length*100)+'%':'—'],
+    ['Profit factor',gl?(gw/gl).toFixed(2):wins.length?'∞':'—'],
+    ['Avg green day',wins.length?money(gw/wins.length):'—','win'],
+    ['Avg red day',losses.length?money(-gl/losses.length):'—','loss'],
+    ['Best day',traded.length?money(Math.max(...traded.map(x=>x.p))):'—'],
+    [`Year ${y} to date`,money(ytd),cls(ytd)],
+  ];
+  $('#stats').innerHTML=st.map(([l,v,c])=>`<div><b class="${c||''}">${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
+
+  const first=new Date(y,m,1),lead=(first.getDay()+6)%7,n=new Date(y,m+1,0).getDate(),today=todayIso();
+  let h=DOW.map((d,i)=>`<div class="dow">${d}</div>`).join('')+'<div class="dow wk">Week</div>';
+  const cells=[];for(let i=0;i<lead;i++)cells.push(null);for(let d=1;d<=n;d++)cells.push(d);while(cells.length%7)cells.push(null);
+  for(let w=0;w<cells.length/7;w++){
+    let wsum=0,wn=0;
+    for(let i=0;i<7;i++){
+      const d=cells[w*7+i];
+      if(d==null){h+='<div class="cell blank"></div>';continue}
+      const k=iso(y,m,d),day=S.days.get(k),p=dayPnl(day),tc=(day?.trades||[]).length;
+      if(p!=null){wsum+=p;wn++}
+      const c=p==null?'':p>0?'up':p<0?'dn':'flat';
+      const lab=`${MONTHS[m]} ${d}${p!=null?', '+money(p):''}${day?.notes?.trim()?', has notes':''}`;
+      h+=`<button class="cell ${c}${k===today?' today':''}" data-date="${k}" aria-label="${esc(lab)}"><span class="d">${d}</span>${day?.notes?.trim()?'<i class="nt"></i>':''}${p!=null?`<span class="p"><span class="lg">${esc(money(p))}</span><span class="sm">${esc(compact(p))}</span></span><span class="t">${tc?tc+' trade'+(tc>1?'s':''):'&nbsp;'}</span>`:''}</button>`;
+    }
+    const wc=wn?(wsum>0?'up':wsum<0?'dn':''):'';
+    h+=`<div class="wkc ${wc}"><span class="p">${wn?`<span class="lg">${esc(money(wsum))}</span><span class="sm">${esc(compact(wsum))}</span>`:''}</span><span class="t">${wn?wn+' day'+(wn>1?'s':''):''}</span></div>`;
+  }
+  $('#cal').innerHTML=h;
+  drawEq();
+}
+function drawEq(){
+  const svg=$('#eq'),W=svg.clientWidth||600,H=180,P={l:8,r:8,t:16,b:22};
+  const pts=monthDays(S.y,S.m).map(d=>({d:d.date,p:dayPnl(d)})).filter(x=>x.p!=null).sort((a,b)=>a.d<b.d?-1:1);
+  if(!pts.length){svg.innerHTML='';svg.style.display='none';$('#eqNote').textContent='Log a day’s P/L to see the curve.';return}
+  svg.style.display='';
+  let c=0;const ser=[{x:0,v:0,lab:'Start'}].concat(pts.map((x,i)=>({x:i+1,v:(c+=x.p),lab:x.d.slice(8)})));
+  const lo=Math.min(0,...ser.map(s=>s.v)),hi=Math.max(0,...ser.map(s=>s.v)),rng=hi-lo||1;
+  const X=i=>P.l+(W-P.l-P.r)*i/(ser.length-1||1),Y=v=>P.t+(H-P.t-P.b)*(1-(v-lo)/rng);
+  const line=ser.map((s,i)=>`${i?'L':'M'}${X(i).toFixed(1)},${Y(s.v).toFixed(1)}`).join('');
+  const last=ser[ser.length-1].v,col=last>=0?'var(--win)':'var(--loss)';
+  const step=Math.ceil(ser.length/Math.max(2,Math.floor(W/44)));
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  svg.innerHTML=`<line x1="${P.l}" x2="${W-P.r}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--line)" stroke-dasharray="3 3"/>
+  <path d="${line}L${X(ser.length-1)},${Y(0)}L${X(0)},${Y(0)}Z" fill="${col}" opacity=".12"/>
+  <path d="${line}" fill="none" stroke="${col}" stroke-width="2.5" stroke-linejoin="round"/>
+  ${ser.map((s,i)=>i?`<circle cx="${X(i)}" cy="${Y(s.v)}" r="3" fill="${dayPnl(S.days.get(pts[i-1].d))>=0?'var(--win)':'var(--loss)'}"><title>${esc(pts[i-1].d)}: ${esc(money(s.v))} cumulative</title></circle>`:'').join('')}
+  ${ser.map((s,i)=>i&&(i%step===0||i===ser.length-1)?`<text x="${X(i)}" y="${H-5}" font-size="12" text-anchor="middle" fill="var(--muted)">${esc(s.lab)}</text>`:'').join('')}`;
+  $('#eqNote').textContent=`Cumulative ${money(last)} across ${pts.length} trading day${pts.length>1?'s':''}. Dots are days; the dashed line is break-even.`;
+}
+const ro=new ResizeObserver(()=>S.ready&&S.tab==='cal'&&drawEq());ro.observe($('#eq'));
+
+/* ---------- day editor ---------- */
+let cur=null,curNote=null,saveT=null,mdMode='view';
+function showPanel(){$('#panel').hidden=false;$('#scrim').hidden=false}
+async function closePanel(){await flush();$('#panel').hidden=true;$('#scrim').hidden=true;$('#panel').innerHTML='';cur=null;curNote=null;render()}
+async function flush(){if(saveT){clearTimeout(saveT);saveT=null;if(cur)await saveDay(cur).catch(()=>{});if(curNote)await saveNote(curNote).catch(()=>{})}}
+function soon(){clearTimeout(saveT);setSync('Editing…');saveT=setTimeout(()=>{saveT=null;if(cur)saveDay(cur).then(()=>S.tab==='cal'&&renderCal()).catch(()=>{});if(curNote)saveNote(curNote).catch(()=>{})},700)}
+
+async function openDay(date){
+  if(!S.ready)return;
+  await flush();curNote=null;
+  const src=S.days.get(date);
+  cur=src?JSON.parse(JSON.stringify(src)):{date,pnl:null,trades:[],notes:'',tags:[]};
+  mdMode=cur.notes.trim()?'view':'edit';
+  const dt=parseIso(date);
+  const P=$('#panel');
+  P.innerHTML=`<div class="phead">
+      <button class="btn icon" id="dPrev" aria-label="Previous day">‹</button>
+      <h2>${dt.toLocaleDateString('en-US',{weekday:'short',month:'long',day:'numeric',year:'numeric'})}</h2>
+      <button class="btn icon" id="dNext" aria-label="Next day">›</button>
+      <button class="btn icon" id="dClose" aria-label="Close">✕</button>
+    </div>
+    <div class="pnlrow">
+      <label class="field"><span id="pnlLab">Net P/L for the day ($)</span><input type="text" inputmode="decimal" id="dPnl" class="bigin" placeholder="e.g. 420 or -180"></label>
+      <div class="sumline" id="dSum"></div>
+    </div>
+    <div class="field">
+      <div class="phead"><span class="lbl" style="margin-right:auto">Trades (optional: P/L adds up from entry and exit)</span><button class="btn small" id="tAdd">Add trade</button></div>
+      <div class="scroll"><table class="tr"><thead><tr><th class="tcol-sym">Contract</th><th class="tcol-sd">Side</th><th class="tcol-q">Qty</th><th class="tcol-px">Entry</th><th class="tcol-px">Exit</th><th>Points</th><th>P/L</th><th></th></tr></thead><tbody id="tBody"></tbody></table></div>
+      <label class="small muted" style="display:flex;gap:8px;align-items:center">Fees per contract, round turn ($) <input type="number" step="0.01" min="0" id="fee" style="width:90px"></label>
+    </div>
+    <div class="field">
+      <div class="phead"><span class="lbl" style="margin-right:auto">Notes (Markdown, paste or drop chart screenshots)</span>
+        <div class="seg" role="group" aria-label="Notes mode"><button data-md="edit">Write</button><button data-md="view">Preview</button></div>
+        <button class="btn small" id="imgAdd"${assets?'':' hidden'}>Add image</button></div>
+      <textarea id="dNotes" placeholder="Idea, HTF / LTF confirmation, entry, management, what you did well, what to fix…"></textarea>
+      <div class="mdwrap" id="dPrev2"><div id="dMd"></div></div>
+    </div>
+    <label class="field"><span>Tags (comma separated)</span><input type="text" id="dTags" placeholder="NWOG, SIBI, A+ setup, revenge trade"></label>
+    <div class="phead"><span class="small muted" style="margin-right:auto">Saves as you type.</span><button class="btn small" id="dCopy">Copy as Markdown</button><button class="btn small danger" id="dDel">Clear day</button></div>`;
+  $('#dPnl').value=cur.pnl??'';
+  $('#dNotes').value=cur.notes;
+  $('#dTags').value=(cur.tags||[]).join(', ');
+  $('#fee').value=S.settings.fee||'';
+  renderTrades();setMd(mdMode);showPanel();
+  $('#dPrev').onclick=()=>step(-1);$('#dNext').onclick=()=>step(1);$('#dClose').onclick=closePanel;
+  $('#dPnl').oninput=e=>{cur.pnl=e.target.value;soon();sumDay()};
+  $('#dNotes').oninput=e=>{cur.notes=e.target.value;soon()};
+  $('#dTags').oninput=e=>{cur.tags=e.target.value.split(',').map(s=>s.trim()).filter(Boolean);soon()};
+  $('#fee').onchange=e=>{S.settings.fee=num(e.target.value)||0;saveSettings();renderTrades();soon()};
+  $('#tAdd').onclick=()=>{const last=cur.trades[cur.trades.length-1];cur.trades.push({s:last?.s||S.settings.sym||'MNQ',sd:'L',q:last?.q||1,en:'',ex:'',pnl:''});renderTrades();soon();$('#tBody tr:last-child input')?.focus()};
+  P.querySelectorAll('[data-md]').forEach(b=>b.onclick=()=>setMd(b.dataset.md));
+  $('#imgAdd').onclick=()=>$('#fImg').click();
+  const ta=$('#dNotes');
+  ta.addEventListener('paste',e=>{const fs=[...(e.clipboardData?.files||[])].filter(f=>f.type.startsWith('image/'));if(fs.length){e.preventDefault();addImages(fs)}});
+  ta.addEventListener('dragover',e=>{e.preventDefault();ta.classList.add('drop')});
+  ta.addEventListener('dragleave',()=>ta.classList.remove('drop'));
+  ta.addEventListener('drop',e=>{ta.classList.remove('drop');const fs=[...(e.dataTransfer?.files||[])].filter(f=>f.type.startsWith('image/'));if(fs.length){e.preventDefault();addImages(fs)}});
+  $('#dCopy').onclick=async()=>{try{await navigator.clipboard.writeText(dayMd(cur));toast('Copied as Markdown')}catch(e){toast('Copy was blocked by the browser')}};
+  $('#dDel').onclick=()=>confirmBox('Clear this day?','This removes its P/L, trades, notes and tags.','Clear day',async()=>{cur={date,pnl:null,trades:[],notes:'',tags:[]};await saveDay(cur);openDay(date)});
+}
+function setMd(mode){
+  mdMode=mode;
+  document.querySelectorAll('#panel [data-md]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.md===mode));
+  $('#dNotes').hidden=mode!=='edit';$('#dPrev2').hidden=mode!=='view';
+  if(mode==='view')mdInto($('#dMd'),cur.notes);
+}
+async function step(n){const d=parseIso(cur.date);d.setDate(d.getDate()+n);const k=iso(d.getFullYear(),d.getMonth(),d.getDate());if(d.getMonth()!==S.m||d.getFullYear()!==S.y){S.y=d.getFullYear();S.m=d.getMonth()}await openDay(k);renderCal()}
+function renderTrades(){
+  const syms=Object.keys(PV);
+  $('#tBody').innerHTML=cur.trades.map((t,i)=>{
+    const auto=num(t.en)!=null&&num(t.ex)!=null&&PV[t.s];
+    return `<tr data-i="${i}">
+      <td><select data-f="s" aria-label="Contract">${syms.map(s=>`<option${s===t.s?' selected':''}>${s}</option>`).join('')}</select></td>
+      <td><select data-f="sd" aria-label="Side"><option value="L"${t.sd!=='S'?' selected':''}>Long</option><option value="S"${t.sd==='S'?' selected':''}>Short</option></select></td>
+      <td><input data-f="q" type="text" inputmode="numeric" value="${esc(t.q)}" aria-label="Quantity"></td>
+      <td><input data-f="en" type="text" inputmode="decimal" value="${esc(t.en)}" aria-label="Entry price"></td>
+      <td><input data-f="ex" type="text" inputmode="decimal" value="${esc(t.ex)}" aria-label="Exit price"></td>
+      <td class="out" data-o="pts"></td>
+      <td class="out">${auto?'<span data-o="pnl"></span>':`<input data-f="pnl" type="text" inputmode="decimal" value="${esc(t.pnl)}" aria-label="Trade P/L" style="width:90px">`}</td>
+      <td><button class="x" data-del="${i}" aria-label="Remove trade">✕</button></td></tr>`}).join('');
+  outs();sumDay();
+}
+function outs(){
+  document.querySelectorAll('#tBody tr').forEach(tr=>{const t=cur.trades[+tr.dataset.i];const pts=tradePts(t),p=tradePnl(t);
+    const a=tr.querySelector('[data-o=pts]');a.textContent=pts==null?'':(pts>0?'+':'')+(+pts.toFixed(2));a.className='out '+cls(pts);
+    const b=tr.querySelector('[data-o=pnl]');if(b){b.textContent=money(p);b.className=cls(p)}});
+}
+function sumDay(){
+  const has=cur.trades.some(t=>tradePnl(t)!=null),p=dayPnl(cur);
+  const inp=$('#dPnl');inp.readOnly=has;
+  if(has)inp.value=p==null?'':+p.toFixed(2);
+  $('#pnlLab').textContent=has?'Net P/L for the day ($), from your trades':'Net P/L for the day ($)';
+  inp.className='bigin '+cls(p);
+  const pts=cur.trades.map(tradePts).filter(v=>v!=null),tp=cur.trades.map(tradePnl).filter(v=>v!=null);
+  $('#dSum').innerHTML=cur.trades.length?`<span>Trades <b>${cur.trades.length}</b></span><span>Points <b class="${cls(pts.reduce((a,b)=>a+b,0))}">${pts.length?(+pts.reduce((a,b)=>a+b,0).toFixed(2)):'—'}</b></span><span>Won <b>${tp.filter(v=>v>0).length}/${tp.length}</b></span>`:'';
+}
+document.addEventListener('input',e=>{const f=e.target.dataset?.f;if(!f||!cur)return;const i=+e.target.closest('tr').dataset.i;cur.trades[i][f]=e.target.value;
+  if(f==='s'){S.settings.sym=e.target.value}
+  const t=cur.trades[i],wasAuto=!!e.target.closest('tr').querySelector('[data-o=pnl]'),isAuto=num(t.en)!=null&&num(t.ex)!=null&&!!PV[t.s];
+  if(wasAuto!==isAuto){const pos=e.target.selectionStart;renderTrades();const n=document.querySelector(`#tBody tr[data-i="${i}"] [data-f="${f}"]`);if(n){n.focus();try{if(pos!=null)n.setSelectionRange(pos,pos)}catch(_){}}}
+  else{outs();sumDay()}
+  soon()});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(b&&cur){cur.trades.splice(+b.dataset.del,1);renderTrades();soon()}});
+
+async function upload(file){
+  if(!assets)throw new Error('Image upload is not available here');
+  const r=await assets.upload(file);return '/_blob/'+r.id;
+}
+async function addImages(files){
+  const ta=$('#dNotes');setSync('Uploading image…');
+  for(const f of files){
+    try{const url=await upload(f);const ins=`\n![chart](${url})\n`;const p=ta.selectionStart??ta.value.length;ta.value=ta.value.slice(0,p)+ins+ta.value.slice(p);cur.notes=ta.value;soon()}
+    catch(e){toast('Upload failed: '+(e.message||e.code||'unknown error'))}
+  }
+  if(mdMode==='view')setMd('view');
+}
+$('#fImg').onchange=e=>{const fs=[...e.target.files];e.target.value='';if(curNote)addNoteImages(fs);else if(cur){if(mdMode!=='edit')setMd('edit');addImages(fs)}};
+
+function dayMd(d){
+  const p=dayPnl(d);let s=`---\npnl: ${p??''}\ntags: [${(d.tags||[]).join(', ')}]\n---\n# Trading ${d.date}\n\n`;
+  if((d.trades||[]).length){s+='| Contract | Side | Qty | Entry | Exit | Points | P/L |\n|---|---|---|---|---|---|---|\n'+d.trades.map(t=>`| ${t.s} | ${t.sd==='S'?'Short':'Long'} | ${t.q} | ${t.en} | ${t.ex} | ${tradePts(t)??''} | ${tradePnl(t)??''} |`).join('\n')+'\n\n'}
+  return s+(d.notes||'');
+}
+
+/* ---------- library ---------- */
+function renderLib(){
+  const q=$('#q').value.trim().toLowerCase();
+  let rows=[];
+  const notes=[...S.lib.values()].sort((a,b)=>a.title.localeCompare(b.title));
+  if(q){
+    const hit=(s)=>String(s||'').toLowerCase().includes(q);
+    const days=[...S.days.values()].filter(d=>hit(d.notes)||(d.tags||[]).some(hit)).sort((a,b)=>a.date<b.date?1:-1);
+    rows=days.map(d=>{const p=dayPnl(d);return `<button class="lrow" data-day="${esc(d.date)}"><div><b>Trading ${esc(d.date)}</b><em>${esc(snip(d.notes,q))}</em></div><span class="${cls(p)}">${p!=null?esc(money(p)):''}</span></button>`})
+      .concat(notes.filter(n=>hit(n.title)||hit(n.body)).map(n=>`<button class="lrow" data-note="${esc(n.id)}"><div><b>${esc(n.title)}</b><em>${esc(snip(n.body,q))}</em></div><span>Note</span></button>`));
+    $('#libList').innerHTML=rows.join('')||'<div class="empty">Nothing matches that search.</div>';
+    return;
+  }
+  $('#libList').innerHTML=notes.map(n=>{const refs=[...S.days.values()].filter(d=>(d.notes||'').toLowerCase().includes('[['+n.title.toLowerCase())).length;
+    return `<button class="lrow" data-note="${esc(n.id)}"><div><b>${esc(n.title)}</b><em>${esc(snip(n.body,''))}</em></div><span>${refs?refs+' day'+(refs>1?'s':'')+' link here':''}</span></button>`}).join('')
+    ||'<div class="empty">No notes yet. Import your Obsidian vault, or add one with New note.</div>';
+}
+function snip(s,q){s=String(s||'').replace(/!\[[^\]]*\]\([^)]*\)|!\[\[[^\]]*\]\]/g,'').replace(/\s+/g,' ').trim();if(!q)return s.slice(0,120);const i=s.toLowerCase().indexOf(q);return(i>40?'…':'')+s.slice(Math.max(0,i-40),i+80)}
+$('#q').oninput=renderLib;
+$('#libList').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.day){const d=parseIso(b.dataset.day);S.y=d.getFullYear();S.m=d.getMonth();openDay(b.dataset.day)}else openNote(b.dataset.note)};
+$('#bNewNote').onclick=()=>openNote(null,'');
+
+async function openNote(id,title){
+  if(!S.ready)return;
+  await flush();cur=null;
+  const src=id&&S.lib.get(id);
+  curNote=src?{...src}:{id:'n'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),title:title||'',body:''};
+  const isNew=!src;
+  const P=$('#panel');
+  P.innerHTML=`<div class="phead"><h2>${isNew?'New note':'Library note'}</h2><button class="btn icon" id="nClose" aria-label="Close">✕</button></div>
+    <label class="field"><span>Title</span><input type="text" id="nTitle" placeholder="e.g. NWOG"></label>
+    <div class="field"><div class="phead"><span class="lbl" style="margin-right:auto">Note (Markdown)</span>
+      <div class="seg" role="group" aria-label="Notes mode"><button data-md="edit">Write</button><button data-md="view">Preview</button></div>
+      <button class="btn small" id="imgAdd"${assets?'':' hidden'}>Add image</button></div>
+      <textarea id="nBody" placeholder="Definition, how you use it, examples…"></textarea>
+      <div class="mdwrap" id="nPrev"><div id="nMd"></div></div></div>
+    <div class="field"><span class="lbl">Days that link here</span><div class="chips" id="nRefs"></div></div>
+    <div class="phead"><span class="small muted" style="margin-right:auto">Saves as you type.</span><button class="btn small danger" id="nDel"${isNew?' hidden':''}>Delete note</button></div>`;
+  $('#nTitle').value=curNote.title;$('#nBody').value=curNote.body;
+  const setN=m=>{P.querySelectorAll('[data-md]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.md===m));$('#nBody').hidden=m!=='edit';$('#nPrev').hidden=m!=='view';if(m==='view')mdInto($('#nMd'),curNote.body)};
+  setN(curNote.body.trim()?'view':'edit');
+  P.querySelectorAll('[data-md]').forEach(b=>b.onclick=()=>setN(b.dataset.md));
+  const t=curNote.title.toLowerCase();
+  const refs=t?[...S.days.values()].filter(d=>(d.notes||'').toLowerCase().includes('[['+t)).sort((a,b)=>a.date<b.date?1:-1):[];
+  $('#nRefs').innerHTML=refs.map(d=>`<button class="btn small" data-day="${esc(d.date)}">${esc(d.date)}</button>`).join('')||'<span class="small muted">None yet.</span>';
+  $('#nRefs').onclick=e=>{const b=e.target.closest('[data-day]');if(b){const d=parseIso(b.dataset.day);S.y=d.getFullYear();S.m=d.getMonth();openDay(b.dataset.day)}};
+  $('#nClose').onclick=closePanel;
+  $('#nTitle').oninput=e=>{curNote.title=e.target.value;if(curNote.title.trim())soon()};
+  $('#nBody').oninput=e=>{curNote.body=e.target.value;if(curNote.title.trim())soon()};
+  $('#imgAdd').onclick=()=>{setN('edit');$('#fImg').click()};
+  $('#nBody').addEventListener('paste',e=>{const fs=[...(e.clipboardData?.files||[])].filter(f=>f.type.startsWith('image/'));if(fs.length){e.preventDefault();addNoteImages(fs)}});
+  $('#nDel').onclick=()=>confirmBox('Delete this note?',`“${curNote.title}” will be removed from the library. Links to it in your days stay as text.`,'Delete',async()=>{const id=curNote.id;curNote=null;clearTimeout(saveT);saveT=null;await deleteNote(id);closePanel()});
+  showPanel();
+}
+async function addNoteImages(fs){const ta=$('#nBody');for(const f of fs){try{const url=await upload(f);const p=ta.selectionStart??ta.value.length;ta.value=ta.value.slice(0,p)+`\n![image](${url})\n`+ta.value.slice(p);curNote.body=ta.value;soon()}catch(e){toast('Upload failed: '+(e.message||e.code))}}}
+
+/* ---------- modal ---------- */
+function modal(html){const M=$('#modal');M.innerHTML=`<div class="mbox" role="dialog" aria-modal="true">${html}</div>`;M.hidden=false;return M}
+function closeModal(){$('#modal').hidden=true;$('#modal').innerHTML=''}
+$('#modal').onclick=e=>{if(e.target.id==='modal'||e.target.dataset.close!=null)closeModal()};
+function confirmBox(title,body,ok,fn){modal(`<h2>${esc(title)}</h2><p>${esc(body)}</p><div class="phead"><span style="margin-right:auto"></span><button class="btn" data-close>Cancel</button><button class="btn primary" id="mOk">${esc(ok)}</button></div>`);$('#mOk').onclick=async()=>{closeModal();await fn()}}
+
+/* ---------- Obsidian import ---------- */
+$('#bImport').onclick=()=>{
+  modal(`<h2>Import from Obsidian</h2>
+   <p>Pick your vault folder (or a few .md files). Each note with a date in its name, like <b>Trading 2026-07-27</b>, goes onto that day of the calendar. Other notes, like <b>NWOG</b> or <b>ICT 语录</b>, go to the notes library so your <code>[[links]]</code> still work.</p>
+   <ol class="small muted"><li>Pasted screenshots come along when you pick the whole folder${assets?'':' (image upload is not available in this view, so they will show as placeholders)'}.</li>
+   <li>Canvas files are skipped.</li><li>A day that already has notes keeps them; the imported text is added below.</li>
+   <li>P/L is read from a <code>pnl:</code> line in the note's properties if you have one; otherwise add it on the calendar after import.</li></ol>
+   <div class="phead"><button class="btn" data-close>Cancel</button><span style="margin-right:auto"></span><button class="btn" id="iFiles">Choose files</button><button class="btn primary" id="iDir">Choose vault folder</button></div>
+   <p id="iProg" class="small muted"></p>`);
+  $('#iFiles').onclick=()=>$('#fFiles').click();$('#iDir').onclick=()=>$('#fDir').click();
+};
+$('#fFiles').onchange=e=>{const f=[...e.target.files];e.target.value='';runImport(f)};
+$('#fDir').onchange=e=>{const f=[...e.target.files];e.target.value='';runImport(f)};
+function frontmatter(txt){
+  const m=txt.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?/);if(!m)return{body:txt,fm:{}};
+  const fm={};for(const line of m[1].split(/\r?\n/)){const k=line.match(/^([\w\/ -]+):\s*(.*)$/);if(k)fm[k[1].trim().toLowerCase()]=k[2].trim()}
+  return{body:txt.slice(m[0].length),fm};
+}
+async function runImport(files){
+  if(!files.length)return;
+  const prog=t=>{const el=$('#iProg');if(el)el.textContent=t};
+  const isImg=f=>/\.(png|jpe?g|gif|webp)$/i.test(f.name);
+  const mds=files.filter(f=>/\.(md|markdown)$/i.test(f.name)&&!/(^|\/)\.(obsidian|trash)\//.test(f.webkitRelativePath||''));
+  const imgs=new Map(files.filter(isImg).map(f=>[f.name.toLowerCase(),f]));
+  const skipped=files.filter(f=>/\.canvas$/i.test(f.name)).length;
+  const uploaded=new Map();let nDays=0,nNotes=0,nImg=0,nMiss=0,fail=0;
+  for(const [i,f] of mds.entries()){
+    prog(`Importing ${i+1} of ${mds.length}: ${f.name}`);
+    try{
+      let {body,fm}=frontmatter(await f.text());
+      const embeds=[...body.matchAll(/!\[\[([^\]|]+)(?:\|[^\]]*)?\]\]|!\[[^\]]*\]\((?!https?:)([^)\s]+)\)/g)];
+      for(const m of embeds){
+        const name=decodeURIComponent((m[1]||m[2]).split('/').pop()).toLowerCase();
+        const file=imgs.get(name);
+        if(!file||!assets){nMiss++;continue}
+        if(!uploaded.has(name)){try{uploaded.set(name,await upload(file));nImg++}catch(e){nMiss++;continue}}
+        body=body.split(m[0]).join(`![${(m[1]||m[2]).split('/').pop()}](${uploaded.get(name)})`);
+      }
+      const title=f.name.replace(/\.(md|markdown)$/i,'');
+      const dm=title.match(/(\d{4})-(\d{2})-(\d{2})/);
+      if(dm){
+        const date=dm[0],ex=S.days.get(date);
+        const d=ex?JSON.parse(JSON.stringify(ex)):{date,pnl:null,trades:[],notes:'',tags:[]};
+        const pk=Object.keys(fm).find(k=>['pnl','p/l','p&l','profit','net'].includes(k));
+        if(pk&&dayPnl(d)==null)d.pnl=num(fm[pk]);
+        const b=body.trim();
+        if(b&&!d.notes.includes(b))d.notes=d.notes.trim()?d.notes.trimEnd()+'\n\n---\n*Imported from Obsidian*\n\n'+b:b;
+        if(fm.tags){const tg=fm.tags.replace(/[\[\]#]/g,'').split(',').map(s=>s.trim()).filter(Boolean);d.tags=[...new Set([...(d.tags||[]),...tg])]}
+        await saveDay(d);nDays++;
+      }else{
+        const ex=[...S.lib.values()].find(n=>n.title.toLowerCase()===title.toLowerCase());
+        const n=ex?{...ex}:{id:'n'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),title,body:''};
+        if(n.body.trim()!==body.trim()){n.body=ex&&ex.body.trim()?ex.body.trimEnd()+'\n\n---\n*Imported from Obsidian*\n\n'+body:body;await saveNote(n)}
+        nNotes++;
+      }
+    }catch(e){fail++}
+  }
+  closeModal();render();
+  modal(`<h2>Import finished</h2><p>${nDays} day${nDays===1?'':'s'} and ${nNotes} library note${nNotes===1?'':'s'} imported${nImg?`, with ${nImg} image${nImg>1?'s':''}`:''}.</p>
+   ${nMiss?`<p class="small muted">${nMiss} image embed${nMiss>1?'s were':' was'} not found among the files you picked; they show as placeholders. Pick the whole vault folder to bring them in.</p>`:''}
+   ${skipped?`<p class="small muted">${skipped} canvas file${skipped>1?'s were':' was'} skipped.</p>`:''}
+   ${fail?`<p class="small loss">${fail} file${fail>1?'s':''} could not be read or saved.</p>`:''}
+   <p class="small muted">Imported days have notes but no P/L yet unless your notes had a <code>pnl:</code> property. They show a dot on the calendar; open each to enter the P/L.</p>
+   <div class="phead"><span style="margin-right:auto"></span><button class="btn primary" data-close>Done</button></div>`);
+}
+
+/* ---------- backup ---------- */
+$('#bMore').onclick=()=>{
+  modal(`<h2>Backup</h2>
+   <p>Your journal syncs ${S.mode==='db'?'to your Claude account, private to you':'only inside this browser'}. Keep an outside copy now and then.</p>
+   <div class="phead" style="gap:8px">
+     <button class="btn" id="xMd">Export as Markdown (.zip)</button>
+     <button class="btn" id="xJson">Export backup (.json)</button>
+     <button class="btn" id="xRestore">Restore from .json</button></div>
+   <p class="small muted">The Markdown export has one <b>Trading YYYY-MM-DD.md</b> per day with a <code>pnl:</code> property, plus your library notes, so you can drop it back into Obsidian. Images stay as links to this app.</p>
+   <p id="xMsg" class="small"></p>
+   <div class="phead"><span style="margin-right:auto"></span><button class="btn" data-close>Close</button></div>`);
+  const msg=t=>$('#xMsg').textContent=t;
+  const stamp=todayIso();
+  const save=async(name,data)=>{
+    if(!downloads){msg('Saving files is not available in this view. Open the journal in claude.ai in a browser.');return}
+    try{await downloads.save({filename:name,data});msg('Saved '+name)}catch(e){msg(e.code==='declined'?'Download cancelled.':'Could not save: '+(e.message||e.code))}
+  };
+  $('#xJson').onclick=()=>save(`trading-journal-${stamp}.json`,JSON.stringify({app:'trading-journal',v:1,days:[...S.days.values()],lib:[...S.lib.values()],settings:S.settings},null,1));
+  $('#xMd').onclick=async()=>{
+    msg('Building zip…');
+    try{
+      if(!window.JSZip)await new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';s.onload=ok;s.onerror=no;document.head.append(s)});
+      const z=new JSZip();
+      for(const d of S.days.values())z.file(`Trading journal/Trading ${d.date}.md`,dayMd(d));
+      for(const n of S.lib.values())z.file(`Trading journal/library/${n.title.replace(/[\\/:*?"<>|]/g,'-')}.md`,n.body);
+      await save(`trading-journal-${stamp}.zip`,await z.generateAsync({type:'blob'}));
+    }catch(e){msg('Could not build the zip. Try the .json backup instead.')}
+  };
+  $('#xRestore').onclick=()=>$('#fJson').click();
+};
+$('#fJson').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{
+    const o=JSON.parse(await f.text());if(o.app!=='trading-journal')throw 0;
+    confirmBox('Restore this backup?',`${(o.days||[]).length} days and ${(o.lib||[]).length} notes. Days and notes in the backup replace the ones with the same date or title here; nothing else is removed.`,'Restore',async()=>{
+      for(const d of o.days||[])if(d&&/^\d{4}-\d{2}-\d{2}$/.test(d.date))await saveDay(d);
+      for(const n of o.lib||[])if(n&&n.id&&/^[\w.~:@+-]+$/.test(n.id))await saveNote(n);
+      if(o.settings){Object.assign(S.settings,o.settings);await saveSettings()}
+      render();toast('Backup restored');
+    });
+  }catch(_){toast('That file is not a trading journal backup.')}
+};
+
+/* ---------- nav ---------- */
+function render(){
+  if(!S.ready)return;
+  $('#vCal').hidden=S.tab!=='cal';$('#vLib').hidden=S.tab!=='lib';
+  document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===S.tab));
+  if(S.tab==='cal')renderCal();else renderLib();
+}
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{S.tab=b.dataset.tab;location.hash=S.tab==='lib'?'library':'';render()});
+if(location.hash==='#library')S.tab='lib';
+$('#mPrev').onclick=()=>{S.m--;if(S.m<0){S.m=11;S.y--}renderCal()};
+$('#mNext').onclick=()=>{S.m++;if(S.m>11){S.m=0;S.y++}renderCal()};
+$('#mToday').onclick=()=>{const t=new Date();S.y=t.getFullYear();S.m=t.getMonth();renderCal()};
+$('#cal').onclick=e=>{const c=e.target.closest('.cell[data-date]');if(c)openDay(c.dataset.date)};
+$('#scrim').onclick=closePanel;
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#modal').hidden)closeModal();else if(!$('#panel').hidden)closePanel()}});
+window.addEventListener('pagehide',()=>{flush()});
+
+boot();
+}
+</script>
+</body>
+</html>

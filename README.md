@@ -12,3 +12,12 @@ A single-page app for learning Russian for Dota 2 chat and for singing along to 
 ## Live Subs (`live-subs/`)
 
 A Windows program that shows live Russian subtitles and a translation for any audio the PC plays, such as Twitch streams or Dota 2 voice chat. It uses Whisper on the GPU. Setup steps are in `live-subs/README.md`.
+
+## Trading journal (`trading-journal/index.html`)
+
+A calendar journal for futures day trades:
+
+- **Calendar**: each day shows its P/L in green or red, with weekly totals, monthly stats (win rate, profit factor, best day) and an equity curve.
+- **Day editor**: net P/L, optional trades (NQ, MNQ, ES, MES and others, with points and P/L worked out from entry and exit), Markdown notes with pasted chart screenshots, and tags.
+- **Obsidian import**: notes named with a date go onto that day; other notes go to a notes library, so `[[NWOG]]` style links still work.
+- **Backup**: export as Markdown (.zip, Obsidian-ready) or JSON, and restore from JSON.
