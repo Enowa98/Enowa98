@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Trading journal</title>
-<meta name="claude:search" content="A trading journal for futures day trades laid out as a monthly calendar. Each day shows its profit or loss in green or red with weekly totals, and opens an editor for trades, P/L and Markdown notes with chart screenshots. Markdown notes from an Obsidian vault can be imported, with linked concept notes kept in a notes library. Similar to a P&L calendar or trade log.">
+<meta name="claude:search" content="A trading journal for futures day trades laid out as a monthly calendar. Each day shows its profit or loss in green or red with weekly totals, and opens an editor for trades, P/L and Markdown notes with chart screenshots. Markdown notes from an Obsidian vault can be imported, with linked concept notes kept in a notes library. Similar to a P&L calendar or trade log, and installable as a desktop app.">
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": []}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:wght@400;700&family=Inter:wght@400;500;600;700&display=swap">
 <style>
@@ -135,6 +136,7 @@ table.tr td.out{white-space:nowrap;font-weight:600;font-variant-numeric:tabular-
     <span class="sync" id="sync">Connecting…</span>
     <button class="btn small" id="bImport" disabled>Import from Obsidian</button>
     <button class="btn small" id="bMore" disabled>Backup</button>
+    <button class="btn small primary" id="bApp" hidden>Install as app</button>
   </div>
   <div class="wrap"><nav class="tabs" aria-label="Views">
     <button data-tab="cal" aria-pressed="true">Calendar</button>
@@ -688,6 +690,33 @@ $('#fJson').onchange=async e=>{
     });
   }catch(_){toast('That file is not a trading journal backup.')}
 };
+
+/* ---------- desktop app ---------- */
+function drawIcon(){
+  const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');
+  g.fillStyle='#0b5d63';g.fillRect(0,0,256,256);
+  g.fillStyle='#ffffff';g.fillRect(36,44,184,176);
+  g.fillStyle='#14161a';g.fillRect(36,44,184,34);
+  const cols=['#e2f3e8','#fbe5e1','#e2f3e8','#e2f3e8','#ffffff','#fbe5e1','#e2f3e8','#e2f3e8','#e2f3e8'];
+  const ink=['#17703f','#b42318','#17703f','#17703f','#dfe3e4','#b42318','#17703f','#17703f','#17703f'];
+  cols.forEach((col,i)=>{const x=48+(i%3)*56,y=90+Math.floor(i/3)*42;g.fillStyle=col;g.fillRect(x,y,48,34);g.fillStyle=ink[i];g.fillRect(x+8,y+20,28,6)});
+  return c.toDataURL('image/png');
+}
+async function setupDesktop(c){
+  let d=null;try{d=await c.use('desktop')}catch(e){}
+  if(!d)return;
+  if(d.app){d.app.dock.setIcon(drawIcon()).catch(()=>{});return}
+  const b=$('#bApp');
+  const offer=st=>{
+    if(st==='opened'||st==='cancelled')return;
+    const open=st==='installed'&&d.install.open;
+    if(open||st==='available'){b.hidden=false;b.textContent=open?'Open app':'Install as app';b.onclick=()=>d.install[open?'open':'request']().then(offer,()=>toast('Could not install the app'))}
+    else b.hidden=true;
+    if(st==='installed'&&!d.install.open)b.hidden=true;
+  };
+  try{offer(await d.install.state())}catch(e){}
+}
+if(typeof claude!=='undefined'&&claude&&claude.use)setupDesktop(claude);
 
 /* ---------- nav ---------- */
 function render(){

@@ -21,3 +21,4 @@ A calendar journal for futures day trades:
 - **Day editor**: net P/L, optional trades (NQ, MNQ, ES, MES and others, with points and P/L worked out from entry and exit), Markdown notes with pasted chart screenshots, and tags.
 - **Obsidian import**: notes named with a date go onto that day; other notes go to a notes library, so `[[NWOG]]` style links still work.
 - **Backup**: export as Markdown (.zip, Obsidian-ready) or JSON, and restore from JSON.
+- **Desktop app**: install it from the Claude desktop app with the "Install as app" button for its own window and icon.
