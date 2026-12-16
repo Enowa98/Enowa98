@@ -15,6 +15,7 @@
   --teal:light-dark(#0b5d63,#5cbcb8);--teal-ink:light-dark(#ffffff,#06201f);
   --win:light-dark(#17703f,#55c987);--winbg:light-dark(#e2f3e8,#123424);
   --loss:light-dark(#b42318,#f27a6a);--lossbg:light-dark(#fbe5e1,#3b1915);
+  --warn:light-dark(#a15c07,#f2b544);--warnbg:light-dark(#fdf1dc,#33260e);
   --serif:"Libre Caslon Text",Georgia,serif;--sans:Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -67,6 +68,21 @@ h2{font-size:22px}
 .cell.up{background:var(--winbg);border-color:transparent}.cell.up .p{color:var(--win)}
 .cell.dn{background:var(--lossbg);border-color:transparent}.cell.dn .p{color:var(--loss)}
 .cell.flat .p{color:var(--muted)}
+.cell.brk{box-shadow:inset 0 0 0 2px var(--warn)}
+.cell .w{position:absolute;top:5px;right:20px;color:var(--warn);font-weight:700;font-size:13px;line-height:1}
+.wkc .g{font-size:12px;font-weight:600;color:var(--win)}.wkc .wb{font-size:12px;font-weight:600;color:var(--warn)}
+.rc{display:flex;gap:10px 16px;align-items:center;flex-wrap:wrap;border:1px solid var(--line);border-left:4px solid var(--teal);border-radius:8px;padding:10px 14px;margin-top:14px;background:var(--surface)}
+.rc.stop{border-left-color:var(--warn);background:var(--warnbg)}
+.rc .st{font-weight:700}.rc .dt{font-size:14px;color:var(--muted);margin-right:auto}
+.rlist{margin:0;padding:0;list-style:none;display:grid;gap:4px;font-size:14px}
+.rlist li{display:flex;gap:8px;align-items:baseline}
+.rlist .bad{color:var(--warn);font-weight:700}.rlist .ok{color:var(--win);font-weight:700}
+.rbox{border:1px solid var(--line);border-radius:8px;padding:10px 12px;display:grid;gap:8px;background:var(--surface)}
+.rbox.stop{border-color:var(--warn);background:var(--warnbg)}
+.ck{display:flex;gap:8px;align-items:center;font-size:14px;cursor:pointer}
+.ck input{width:18px;height:18px;accent-color:var(--warn)}
+.rgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.crow{display:flex;gap:6px;align-items:center}
 .cell .nt{position:absolute;top:9px;right:9px;width:7px;height:7px;border-radius:50%;background:var(--teal)}
 .wkc{border-radius:8px;padding:8px;display:flex;flex-direction:column;justify-content:flex-end;background:var(--sunk);min-height:96px}
 .wkc .p{font-weight:700;font-variant-numeric:tabular-nums}
@@ -122,6 +138,9 @@ table.tr td.out{white-space:nowrap;font-weight:600;font-variant-numeric:tabular-
   .cell .p,.wkc .p{font-size:12px}
   .cell .t,.wkc .t{display:none}
   .cell .nt{top:6px;right:6px;width:5px;height:5px}
+  .cell .w{top:3px;right:14px;font-size:11px}
+  .rgrid{grid-template-columns:minmax(0,1fr)}
+  .wkc .g,.wkc .wb{font-size:10px}
   .lg{display:none}.sm{display:inline}
   .dow{font-size:11px;padding:0 2px}
   .mhead{flex-wrap:nowrap}.mhead h1{font-size:26px}
@@ -134,6 +153,7 @@ table.tr td.out{white-space:nowrap;font-weight:600;font-variant-numeric:tabular-
   <div class="wrap bar">
     <div class="brand">Trading journal</div>
     <span class="sync" id="sync">Connecting…</span>
+    <button class="btn small" id="bRules" disabled>Rules</button>
     <button class="btn small" id="bImport" disabled>Import from Obsidian</button>
     <button class="btn small" id="bMore" disabled>Backup</button>
     <button class="btn small primary" id="bApp" hidden>Install as app</button>
@@ -152,6 +172,7 @@ table.tr td.out{white-space:nowrap;font-weight:600;font-variant-numeric:tabular-
       <button class="btn small" id="mToday">Today</button>
       <button class="btn icon" id="mNext" aria-label="Next month">›</button>
     </div>
+    <div class="rc" id="rcBar" hidden></div>
     <div class="hero">
       <div class="net"><div class="lab" id="netLab">Net P/L this month</div><div class="num" id="netNum">$0</div></div>
       <div class="stats" id="stats"></div>
@@ -218,7 +239,7 @@ function dayPnl(d){
   if(r.length)return r.reduce((a,b)=>a+b,0);
   return num(d.pnl);
 }
-const isEmptyDay=d=>dayPnl(d)==null&&!(d.trades||[]).length&&!(d.notes||'').trim()&&!(d.tags||[]).length;
+const isEmptyDay=d=>dayPnl(d)==null&&!(d.trades||[]).length&&!(d.notes||'').trim()&&!(d.tags||[]).length&&!(d.broke||[]).length;
 
 /* ---------- storage: claude db (private to you) or this browser ---------- */
 let db=null,uid=null,assets=null,downloads=null;
@@ -232,7 +253,7 @@ const libCol=()=>db.collection('data/users/'+uid+'/lists/library');
 function writeErr(e){setSync(e&&e.code==='quota_exceeded'?'Storage full: '+e.message:'Save failed, retrying on next edit',true);throw e}
 
 async function saveDay(d){
-  const clean={date:d.date,pnl:num(d.pnl),trades:d.trades||[],notes:d.notes||'',tags:d.tags||[],updated:Date.now()};
+  const clean={date:d.date,pnl:num(d.pnl),trades:d.trades||[],notes:d.notes||'',tags:d.tags||[],broke:d.broke||[],updated:Date.now()};
   const empty=isEmptyDay(clean);
   if(empty)S.days.delete(d.date);else S.days.set(d.date,clean);
   if(S.mode==='local'){localSave();setSync('Saved in this browser only');return}
@@ -261,7 +282,7 @@ function setSync(t,bad){const el=$('#sync');el.textContent=t;el.style.color=bad?
 
 function becomeReady(){
   if(S.ready)return;S.ready=true;
-  for(const b of ['#bImport','#bMore','#bNewNote'])$(b).disabled=false;
+  for(const b of ['#bRules','#bImport','#bMore','#bNewNote'])$(b).disabled=false;
   render();
 }
 
@@ -330,6 +351,110 @@ function openLink(t){
   openNote(null,t.split('#')[0].trim());
 }
 
+/* ---------- rule check ---------- */
+const RDEF={goal:null,maxDays:null,dayLoss:null,weekLoss:null,maxTrades:null,custom:[]};
+const rules=()=>Object.assign({},RDEF,S.settings.rules||{});
+const anyRule=r=>!!(r.goal||r.maxDays||r.dayLoss||r.weekLoss||r.maxTrades||(r.custom||[]).length);
+const traded=d=>!!d&&(dayPnl(d)!=null||(d.trades||[]).length>0);
+function mondayOf(date){const d=parseIso(date);d.setDate(d.getDate()-(d.getDay()+6)%7);return iso(d.getFullYear(),d.getMonth(),d.getDate())}
+const wday=date=>parseIso(date).toLocaleDateString('en-US',{weekday:'long'});
+const shortDate=date=>parseIso(date).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
+/* breaks: date -> [{msg,custom}]; weeks: monday -> {sum,n,goalDay,lossDay} (only days you traded count) */
+function evalRules(over){
+  const r=rules(),days=new Map(S.days);if(over)days.set(over.date,over);
+  const byWeek=new Map(),breaks=new Map(),weeks=new Map();
+  const add=(date,msg,custom)=>{(breaks.get(date)||breaks.set(date,[]).get(date)).push({msg,custom})};
+  for(const d of days.values()){if(!traded(d))continue;const k=mondayOf(d.date);(byWeek.get(k)||byWeek.set(k,[]).get(k)).push(d)}
+  for(const [k,list] of byWeek){
+    list.sort((a,b)=>a.date<b.date?-1:1);
+    let sum=0,n=0,goalDay=null,lossDay=null;
+    for(const d of list){
+      n++;const p=dayPnl(d)??0,tc=(d.trades||[]).length;
+      if(goalDay)add(d.date,`Traded after hitting your weekly goal on ${wday(goalDay)}`);
+      else if(lossDay)add(d.date,`Traded after hitting your weekly loss limit on ${wday(lossDay)}`);
+      if(r.maxDays&&n>r.maxDays)add(d.date,`Trading day ${n} this week, your limit is ${r.maxDays}`);
+      if(r.dayLoss&&p<-r.dayLoss)add(d.date,`Lost ${money(p)}, more than your ${money(r.dayLoss,false)} daily loss limit`);
+      if(r.maxTrades&&tc>r.maxTrades)add(d.date,`${tc} trades, your limit is ${r.maxTrades} a day`);
+      sum+=p;
+      if(!goalDay&&!lossDay){if(r.goal&&sum>=r.goal)goalDay=d.date;else if(r.weekLoss&&sum<=-r.weekLoss)lossDay=d.date}
+    }
+    weeks.set(k,{sum,n,goalDay,lossDay});
+  }
+  for(const d of days.values())for(const c of r.custom||[])if((d.broke||[]).includes(c.id))add(d.date,c.text,true);
+  return{r,breaks,weeks};
+}
+/* can you trade on this date, given the days before it? */
+function tradeStatus(date,ev){
+  const {r,weeks}=ev,k=mondayOf(date),w=weeks.get(k)||{sum:0,n:0},day=S.days.get(date),done=traded(day);
+  const next=parseIso(k);next.setDate(next.getDate()+7);const nxt=next.toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'});
+  if(w.goalDay&&w.goalDay<date)return{stop:true,head:'Stop: weekly goal reached',why:`You hit your ${money(r.goal,false)} goal on ${wday(w.goalDay)}. Your rule says no more trading until ${nxt}.`};
+  if(w.lossDay&&w.lossDay<date)return{stop:true,head:'Stop: weekly loss limit reached',why:`You hit your ${money(-r.weekLoss)} weekly limit on ${wday(w.lossDay)}. Rest until ${nxt}.`};
+  if(r.maxDays&&!done&&w.n>=r.maxDays)return{stop:true,head:'Stop: trading days used up',why:`You already traded ${w.n} day${w.n>1?'s':''} this week, your limit is ${r.maxDays}. Next week starts ${nxt}.`};
+  return{stop:false};
+}
+function renderRuleBar(ev){
+  const el=$('#rcBar'),r=ev.r,t=todayIso();
+  if(!anyRule(r)){el.hidden=false;el.className='rc';el.innerHTML=`<span class="dt">No trading rules set yet. Add your weekly goal and limits to get a rule check before each session.</span><button class="btn small primary" data-rules>Set rules</button>`;return}
+  const w=ev.weeks.get(mondayOf(t))||{sum:0,n:0},st=tradeStatus(t,ev);
+  const bits=[];
+  if(r.goal)bits.push(`${money(w.sum)} of ${money(r.goal,false)} weekly goal`);else bits.push(`${money(w.sum)} this week`);
+  if(r.maxDays)bits.push(`${w.n} of ${r.maxDays} trading days used`);
+  const tb=ev.breaks.get(t);
+  let head,why;
+  if(st.stop){head=st.head;why=st.why}
+  else if(traded(S.days.get(t))){head=tb?'Rule broken today':'Traded today';why=tb?tb.map(b=>b.msg).join('. ')+'.':'Followed your rules so far.'}
+  else{head='OK to trade today';why=''}
+  if(r.dayLoss&&!st.stop)bits.push(`daily stop at ${money(-r.dayLoss)}`);
+  el.hidden=false;el.className='rc'+(st.stop||tb?' stop':'');
+  el.innerHTML=`<span class="st">${esc(head)}</span><span class="dt">${esc([why,bits.join(' · ')].filter(Boolean).join(' '))}</span><button class="btn small" data-rules>Edit rules</button>`;
+}
+document.addEventListener('click',e=>{if(e.target.closest('[data-rules]'))openRules()});
+function renderDayRules(){
+  const box=$('#dRules');if(!box||!cur)return;
+  const ev=evalRules(cur),r=ev.r;
+  if(!anyRule(r)){box.className='rbox';box.innerHTML=`<span class="small muted">No trading rules set yet.</span><div><button class="btn small" data-rules>Set rules</button></div>`;return}
+  const st=tradeStatus(cur.date,ev),done=traded(cur),auto=(ev.breaks.get(cur.date)||[]).filter(b=>!b.custom);
+  let h='';
+  if(st.stop&&!done)h+=`<div><b style="color:var(--warn)">${esc(st.head)}</b><div class="small">${esc(st.why)}</div></div>`;
+  if(done)h+=auto.length?`<ul class="rlist">${auto.map(b=>`<li><span class="bad">✕</span>${esc(b.msg)}</li>`).join('')}</ul>`:`<ul class="rlist"><li><span class="ok">✓</span>Within your weekly goal, day and trade limits</li></ul>`;
+  else if(!st.stop)h+=`<span class="small muted">Nothing logged yet. Log your P/L or trades and this checks them against your rules.</span>`;
+  if((r.custom||[]).length)h+=`<div class="lbl">Your own rules: tick any you broke today</div>`+r.custom.map(c=>`<label class="ck"><input type="checkbox" data-rb="${esc(c.id)}"${(cur.broke||[]).includes(c.id)?' checked':''}> ${esc(c.text)}</label>`).join('');
+  box.className='rbox'+(auto.length||(st.stop&&!done)||(cur.broke||[]).length?' stop':'');
+  box.innerHTML=h;
+}
+document.addEventListener('change',e=>{const id=e.target.dataset?.rb;if(!id||!cur)return;const b=new Set(cur.broke||[]);e.target.checked?b.add(id):b.delete(id);cur.broke=[...b];soon();renderDayRules()});
+function openRules(){
+  const r=rules();let custom=(r.custom||[]).map(c=>({...c}));
+  const f=(id,lab,help,v,unit)=>`<label class="field"><span>${lab}</span><input type="text" inputmode="decimal" id="${id}" value="${v??''}" placeholder="Off"><small class="muted">${help}</small></label>`;
+  modal(`<h2>Trading rules</h2>
+   <p class="small muted" style="margin:0">Leave a box empty to turn that rule off. Weeks run Monday to Sunday, and only days with a P/L or trades count as trading days.</p>
+   <div class="rgrid">
+    ${f('rGoal','Weekly profit goal ($)','Hit it and the rest of the week is a no-trade week.',r.goal)}
+    ${f('rWeekLoss','Weekly loss limit ($)','Lose this much in a week and you stop until Monday.',r.weekLoss)}
+    ${f('rDays','Max trading days per week','Stops you from trading every single day.',r.maxDays)}
+    ${f('rDayLoss','Max loss per day ($)','A day that loses more than this is flagged.',r.dayLoss)}
+    ${f('rTrades','Max trades per day','More trades than this is flagged as overtrading.',r.maxTrades)}
+   </div>
+   <div class="field"><span class="lbl">Your own rules (you tick them off in each day)</span><div id="rCustom" class="field"></div>
+     <div class="crow"><input type="text" id="rNew" placeholder="e.g. Only A+ setups, no trading the first 5 minutes"><button class="btn small" id="rAdd">Add</button></div></div>
+   <div class="phead"><span style="margin-right:auto"></span><button class="btn" data-close>Cancel</button><button class="btn primary" id="rSave">Save rules</button></div>`);
+  const drawC=()=>{$('#rCustom').innerHTML=custom.map((c,i)=>`<div class="crow"><input type="text" value="${esc(c.text)}" data-ci="${i}" aria-label="Rule"><button class="x" data-cx="${i}" aria-label="Remove rule">✕</button></div>`).join('')};
+  drawC();
+  $('#rCustom').oninput=e=>{const i=e.target.dataset.ci;if(i!=null)custom[+i].text=e.target.value};
+  $('#rCustom').onclick=e=>{const b=e.target.closest('[data-cx]');if(b){custom.splice(+b.dataset.cx,1);drawC()}};
+  const addC=()=>{const v=$('#rNew').value.trim();if(!v)return;custom.push({id:'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),text:v});$('#rNew').value='';drawC()};
+  $('#rAdd').onclick=addC;$('#rNew').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();addC()}};
+  $('#rSave').onclick=async()=>{
+    const pos=id=>{const n=num($(id).value);return n!=null&&n>0?Math.abs(n):null};
+    const whole=id=>{const n=pos(id);return n==null?null:Math.max(1,Math.round(n))};
+    S.settings.rules={goal:pos('#rGoal'),weekLoss:pos('#rWeekLoss'),maxDays:whole('#rDays'),dayLoss:pos('#rDayLoss'),maxTrades:whole('#rTrades'),custom:custom.map(c=>({id:c.id,text:c.text.trim()})).filter(c=>c.text)};
+    closeModal();
+    try{await saveSettings();toast('Rules saved')}catch(e){toast('Could not save your rules')}
+    render();if(cur)renderDayRules();
+  };
+}
+$('#bRules').onclick=openRules;
+
 /* ---------- calendar ---------- */
 function monthDays(y,m){return [...S.days.values()].filter(d=>{const[a,b]=d.date.split('-').map(Number);return a===y&&b===m+1})}
 function renderCal(){
@@ -353,8 +478,11 @@ function renderCal(){
     ['Best day',traded.length?money(Math.max(...traded.map(x=>x.p))):'—'],
     [`Year ${y} to date`,money(ytd),cls(ytd)],
   ];
+  {const ev=evalRules();if(anyRule(ev.r)){const nb=[...ev.breaks.keys()].filter(k=>k.startsWith(`${y}-${pad(m+1)}-`)).length;
+    st.push(['Days with a rule break',nb,nb?'loss':''],['Days by the rules',traded.length?Math.round(traded.filter(x=>!ev.breaks.has(x.d.date)).length/traded.length*100)+'%':'—'])}}
   $('#stats').innerHTML=st.map(([l,v,c])=>`<div><b class="${c||''}">${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
 
+  const ev=evalRules();renderRuleBar(ev);
   const first=new Date(y,m,1),lead=(first.getDay()+6)%7,n=new Date(y,m+1,0).getDate(),today=todayIso();
   let h=DOW.map((d,i)=>`<div class="dow">${d}</div>`).join('')+'<div class="dow wk">Week</div>';
   const cells=[];for(let i=0;i<lead;i++)cells.push(null);for(let d=1;d<=n;d++)cells.push(d);while(cells.length%7)cells.push(null);
@@ -365,12 +493,15 @@ function renderCal(){
       if(d==null){h+='<div class="cell blank"></div>';continue}
       const k=iso(y,m,d),day=S.days.get(k),p=dayPnl(day),tc=(day?.trades||[]).length;
       if(p!=null){wsum+=p;wn++}
-      const c=p==null?'':p>0?'up':p<0?'dn':'flat';
-      const lab=`${MONTHS[m]} ${d}${p!=null?', '+money(p):''}${day?.notes?.trim()?', has notes':''}`;
-      h+=`<button class="cell ${c}${k===today?' today':''}" data-date="${k}" aria-label="${esc(lab)}"><span class="d">${d}</span>${day?.notes?.trim()?'<i class="nt"></i>':''}${p!=null?`<span class="p"><span class="lg">${esc(money(p))}</span><span class="sm">${esc(compact(p))}</span></span><span class="t">${tc?tc+' trade'+(tc>1?'s':''):'&nbsp;'}</span>`:''}</button>`;
+      const c=p==null?'':p>0?'up':p<0?'dn':'flat',br=ev.breaks.get(k);
+      const lab=`${MONTHS[m]} ${d}${p!=null?', '+money(p):''}${day?.notes?.trim()?', has notes':''}${br?', rule broken: '+br.map(b=>b.msg).join('; '):''}`;
+      h+=`<button class="cell ${c}${k===today?' today':''}${br?' brk':''}" data-date="${k}" aria-label="${esc(lab)}" ${br?`title="${esc(br.map(b=>b.msg).join('\n'))}"`:''}><span class="d">${d}</span>${br?'<span class="w" aria-hidden="true">!</span>':''}${day?.notes?.trim()?'<i class="nt"></i>':''}${p!=null?`<span class="p"><span class="lg">${esc(money(p))}</span><span class="sm">${esc(compact(p))}</span></span><span class="t">${tc?tc+' trade'+(tc>1?'s':''):'&nbsp;'}</span>`:''}</button>`;
     }
     const wc=wn?(wsum>0?'up':wsum<0?'dn':''):'';
-    h+=`<div class="wkc ${wc}"><span class="p">${wn?`<span class="lg">${esc(money(wsum))}</span><span class="sm">${esc(compact(wsum))}</span>`:''}</span><span class="t">${wn?wn+' day'+(wn>1?'s':''):''}</span></div>`;
+    const wd=cells.slice(w*7,w*7+7).find(x=>x!=null),wk=ev.weeks.get(mondayOf(iso(y,m,wd)))||{};
+    let nb=0;for(let i=0;i<7;i++){const d=cells[w*7+i];if(d!=null&&ev.breaks.get(iso(y,m,d)))nb++}
+    const tag=(wk.goalDay?'<span class="g"><span class="lg">Goal hit ✓</span><span class="sm">✓</span></span>':'')+(nb?`<span class="wb"><span class="lg">${nb} rule break${nb>1?'s':''}</span><span class="sm">!${nb}</span></span>`:'');
+    h+=`<div class="wkc ${wc}">${tag}<span class="p">${wn?`<span class="lg">${esc(money(wsum))}</span><span class="sm">${esc(compact(wsum))}</span>`:''}</span><span class="t">${wn?wn+' day'+(wn>1?'s':''):''}</span></div>`;
   }
   $('#cal').innerHTML=h;
   drawEq();
@@ -407,7 +538,7 @@ async function openDay(date){
   if(!S.ready)return;
   await flush();curNote=null;
   const src=S.days.get(date);
-  cur=src?JSON.parse(JSON.stringify(src)):{date,pnl:null,trades:[],notes:'',tags:[]};
+  cur=src?JSON.parse(JSON.stringify(src)):{date,pnl:null,trades:[],notes:'',tags:[],broke:[]};
   mdMode=cur.notes.trim()?'view':'edit';
   const dt=parseIso(date);
   const P=$('#panel');
@@ -421,6 +552,7 @@ async function openDay(date){
       <label class="field"><span id="pnlLab">Net P/L for the day ($)</span><input type="text" inputmode="decimal" id="dPnl" class="bigin" placeholder="e.g. 420 or -180"></label>
       <div class="sumline" id="dSum"></div>
     </div>
+    <div class="field"><span class="lbl">Rule check</span><div class="rbox" id="dRules"></div></div>
     <div class="field">
       <div class="phead"><span class="lbl" style="margin-right:auto">Trades (optional: P/L adds up from entry and exit)</span><button class="btn small" id="tAdd">Add trade</button></div>
       <div class="scroll"><table class="tr"><thead><tr><th class="tcol-sym">Contract</th><th class="tcol-sd">Side</th><th class="tcol-q">Qty</th><th class="tcol-px">Entry</th><th class="tcol-px">Exit</th><th>Points</th><th>P/L</th><th></th></tr></thead><tbody id="tBody"></tbody></table></div>
@@ -490,6 +622,7 @@ function sumDay(){
   $('#pnlLab').textContent=has?'Net P/L for the day ($), from your trades':'Net P/L for the day ($)';
   inp.className='bigin '+cls(p);
   const pts=cur.trades.map(tradePts).filter(v=>v!=null),tp=cur.trades.map(tradePnl).filter(v=>v!=null);
+  renderDayRules();
   $('#dSum').innerHTML=cur.trades.length?`<span>Trades <b>${cur.trades.length}</b></span><span>Points <b class="${cls(pts.reduce((a,b)=>a+b,0))}">${pts.length?(+pts.reduce((a,b)=>a+b,0).toFixed(2)):'—'}</b></span><span>Won <b>${tp.filter(v=>v>0).length}/${tp.length}</b></span>`:'';
 }
 document.addEventListener('input',e=>{const f=e.target.dataset?.f;if(!f||!cur)return;const i=+e.target.closest('tr').dataset.i;cur.trades[i][f]=e.target.value;
